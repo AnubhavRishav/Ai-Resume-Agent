@@ -10,7 +10,8 @@ direct way to get structured output than Claude's "force a tool call" trick
 from the earlier version - same goal, different mechanism. Worth being able
 to explain both approaches in an interview.
 """
-
+import time
+from google.genai import errors as genai_errors
 from __future__ import annotations
 
 import os
@@ -130,15 +131,26 @@ def review_resume(
     if job_description.strip():
         prompt += f"\n\nJob description to match against:\n{job_description.strip()}"
 
-    response = get_client().models.generate_content(
-        model=MODEL,
-        contents=prompt,
-        config={
-            "system_instruction": SYSTEM_PROMPT,
-            "response_mime_type": "application/json",
-            "response_schema": ResumeReview,
-        },
-    )
+        config = {
+        "system_instruction": SYSTEM_PROMPT,
+        "response_mime_type": "application/json",
+        "response_schema": ResumeReview,
+    }
+
+    response = None
+    for attempt in range(3):
+        try:
+            response = get_client().models.generate_content(
+                model=MODEL, contents=prompt, config=config,
+            )
+            break
+        except genai_errors.ServerError as e:
+            if attempt < 2:
+                time.sleep(2 ** attempt)  # 1s, then 2s
+            else:
+                raise RuntimeError(
+                    "Gemini's servers are overloaded right now. Please try again in a minute."
+                ) from e
 
     if response.parsed is not None:
         return response.parsed
