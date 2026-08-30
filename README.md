@@ -1,5 +1,11 @@
 # Resume Review Agent
 
+
+**Live demo:** [https://codectro.streamlit.app/](https://codectro.streamlit.app/)
+
+
+
+
 Upload a resume PDF, name the role you want, and get a structured review: category scores, keyword gaps, honest bullet rewrites, and next steps.
 
 The live UI is a Streamlit app (`app.py`). Gemini returns JSON that matches a Pydantic schema, so the page can render a real scorecard instead of free-form text.
