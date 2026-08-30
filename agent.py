@@ -124,7 +124,14 @@ Category scores are each 1-10:
 - technical_depth: does it demonstrate real depth, not just surface familiarity?
 - clarity_and_formatting: is it well-structured and scannable?
 """
-
+def _compute_overall_score(scores: CategoryScores) -> int:
+    """
+    Don't trust the model's own top-line number - it's sometimes
+    inconsistent with the category scores it just gave. Compute it
+    directly so the displayed score is always mathematically correct.
+    """
+    values = scores.model_dump().values()
+    return round(sum(values) / len(values))
 
 def review_resume(
     resume_text: str,
@@ -159,11 +166,15 @@ def review_resume(
                 ) from e
 
     if response.parsed is not None:
-        return response.parsed
+        review = response.parsed
+        review.overall_score = _compute_overall_score(review.category_scores)
+        return review
 
     if response.text:
         try:
-            return ResumeReview.model_validate_json(response.text)
+            review = ResumeReview.model_validate_json(response.text)
+            review.overall_score = _compute_overall_score(review.category_scores)
+            return review
         except ValidationError as exc:
             raise RuntimeError(f"Model returned invalid review JSON: {exc}") from exc
 
