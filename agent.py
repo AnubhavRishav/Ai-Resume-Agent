@@ -37,7 +37,13 @@ def resolve_api_key() -> str | None:
         return None
 
 
-def get_client() -> genai.Client:
+_client_cache: genai.Client | None = None
+
+
+_client_cache: genai.Client | None = None
+
+
+def _build_client() -> genai.Client:
     api_key = resolve_api_key()
     if not api_key:
         raise RuntimeError(
@@ -45,6 +51,24 @@ def get_client() -> genai.Client:
             "or Streamlit secrets."
         )
     return genai.Client(api_key=api_key)
+
+
+def get_client() -> genai.Client:
+    global _client_cache
+
+    try:
+        import streamlit as st
+
+        @st.cache_resource
+        def _cached_client() -> genai.Client:
+            return _build_client()
+
+        return _cached_client()
+
+    except ImportError:
+        if _client_cache is None:
+            _client_cache = _build_client()
+        return _client_cache
 
 
 class CategoryScores(BaseModel):
