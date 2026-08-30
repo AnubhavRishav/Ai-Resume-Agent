@@ -4,8 +4,7 @@ An AI-powered resume reviewer that scores your resume against a specific job rol
 
 Built with **Google's Gemini API** using native structured output, so the model's response is always a validated, typed object — not free-form text you have to parse yourself.
 
-**Live demo:** _add your Streamlit Cloud URL here once deployed_
-
+**Live demo:** [https://codectro.streamlit.app/](https://codectro.streamlit.app/)
 ---
 
 ## ✨ Features
