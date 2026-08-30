@@ -10,20 +10,20 @@ direct way to get structured output than Claude's "force a tool call" trick
 from the earlier version - same goal, different mechanism. Worth being able
 to explain both approaches in an interview.
 """
-import time
-from google.genai import errors as genai_errors
 from __future__ import annotations
 
 import os
+import time
 
 from dotenv import load_dotenv
 from google import genai
+from google.genai import errors as genai_errors
 from pydantic import BaseModel, ValidationError
 
 load_dotenv()
 load_dotenv(".env.txt")
 
-MODEL = "gemini-3.6-flash"  # free-tier eligible model
+MODEL = "gemini-3.6-flash"
 
 
 def resolve_api_key() -> str | None:
@@ -41,9 +41,6 @@ def resolve_api_key() -> str | None:
 _client_cache: genai.Client | None = None
 
 
-_client_cache: genai.Client | None = None
-
-
 def _build_client() -> genai.Client:
     api_key = resolve_api_key()
     if not api_key:
@@ -55,6 +52,13 @@ def _build_client() -> genai.Client:
 
 
 def get_client() -> genai.Client:
+    """
+    Cached client - creating a fresh genai.Client() on every call can hit
+    a known SDK bug where the underlying HTTP connection is torn down
+    before a request finishes. Under Streamlit, st.cache_resource caches
+    this safely across script reruns/sessions. Outside Streamlit (e.g.
+    cli.py), a plain module-level cache is used instead.
+    """
     global _client_cache
 
     try:
@@ -131,12 +135,14 @@ def review_resume(
     if job_description.strip():
         prompt += f"\n\nJob description to match against:\n{job_description.strip()}"
 
-        config = {
+    config = {
         "system_instruction": SYSTEM_PROMPT,
         "response_mime_type": "application/json",
         "response_schema": ResumeReview,
     }
 
+    # Retry on transient server-side overload (503s). Not our bug, not the
+    # user's fault - Google's servers are just busy sometimes.
     response = None
     for attempt in range(3):
         try:
